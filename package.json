@@ -1,0 +1,1 @@
+{ "name": "i-miei-voti", "private": true, "type": "module", "scripts": { "test": "node --test test/logica.test.js" } }

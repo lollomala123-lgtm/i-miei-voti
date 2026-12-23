@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>I miei voti</title>
+<meta name="description" content="App per il telefono con la media dei voti di scuola: all'inizio una guida con immagini animate mostra come fare, poi le materie si leggono da uno screenshot del registro elettronico e i voti da un video, oppure si scrivono a mano. Mostra tutte le medie in anelli, la media generale e i grafici dell'andamento. Design a effetto vetro con colori opachi e leggeri, chiaro o scuro.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#d3dfed" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#29323f" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icona-192.png">
+<link rel="icon" href="icona-192.png">
+<link rel="stylesheet" href="stile.css">
+</head>
+<body>
+<section id="avvio" hidden></section>
+<main id="app" hidden>
+<a id="indietro" href="#" hidden>‹ Tutte le materie</a>
+<header><div class="nome"><h1 id="titolo">I miei voti</h1><button id="ingranaggio" aria-label="Impostazioni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg></button></div><div id="generale"><b id="mgen">–</b><span class="mut">media generale</span></div></header>
+<div id="periodi" role="group" aria-label="Periodo"><i></i><button data-p="1"></button><button data-p="2"></button><button data-p="0">Tutto l'anno</button></div>
+<section class="card vuoto" id="vuoto" hidden><b></b><span></span><button class="pieno" id="primo">Leggi i voti dal registro</button></section>
+<section id="zmaterie" aria-label="Medie delle materie"><div id="materie"></div><div id="senza"></div></section>
+<section class="card" id="riassunto">
+<h2 id="tandamento">Andamento</h2>
+<div class="media"><b id="media">–</b><span id="variazione" class="mut"></span></div>
+<div class="mut" id="dettaglio"></div>
+<div id="grafico"><svg id="svg" role="img" tabindex="0"></svg><div id="tip" hidden></div></div>
+<div id="legenda" class="mut"><span><i class="l"></i>Media</span><span><i class="p"></i>Singolo voto</span></div>
+</section>
+<div id="avviso" role="status"></div>
+<section id="zserve" hidden><h2>Verso il prossimo voto</h2><div class="card" id="serve"><label for="obiettivo">Media che vorrei <select id="obiettivo"></select></label><p id="risposta" aria-live="polite"></p><p id="passo"></p></div></section>
+<section id="zvoti"><h2 id="tvoti">Ultimi voti</h2><div class="card righe" id="voti"></div></section>
+</main>
+<button id="nuovo" class="pieno" hidden>Aggiungi voti</button>
+<div id="annulla" role="status" hidden><span>Voto eliminato</span><button id="ripristina">Annulla</button></div>
+<dialog id="finestra" aria-labelledby="ftitolo">
+<h2 id="ftitolo">Nuovo voto</h2>
+<button type="button" id="dalvideo" class="vetro"><svg class="icona" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M10.5 9v6l4.5-3z"/></svg><span>Leggi dal registro<small>Da un video o da uno screenshot</small></span></button>
+<form id="modulo" novalidate>
+<label class="due">Materia<select id="f-materia"></select></label>
+<label>Voto<input id="f-voto" autocomplete="off" placeholder="7,5 oppure 7+"></label>
+<label>Data<input id="f-data" type="date"></label>
+<label>Tipo<select id="f-tipo"><option>Scritto</option><option>Orale</option><option>Pratico</option></select></label>
+<label>Periodo<select id="f-periodo"><option value="1"></option><option value="2"></option></select></label>
+<label class="due">Quanto conta<select id="f-peso"><option value="1">Intero (100%)</option><option value="0.75">75%</option><option value="0.5">50%</option><option value="0.25">25%</option><option value="0">Non fa media</option></select></label>
+<label class="due">Argomento o nota (facoltativo)<input id="f-nota" autocomplete="off" maxlength="200"></label>
+<p id="errore" class="due" role="alert" hidden></p>
+<div class="azioni due"><button type="button" id="elimina">Elimina</button><button type="button" id="chiudi">Annulla</button><button class="pieno">Salva</button></div>
+</form>
+</dialog>
+<dialog id="carica" aria-labelledby="ctitolo"><h2 id="ctitolo"></h2><div id="cpasso"></div></dialog>
+<dialog id="opzioni" aria-labelledby="otitolo"><h2 id="otitolo">Impostazioni</h2><div id="ocorpo"></div></dialog>
+<dialog id="consiglio" aria-label="Consiglio"><div class="luce"></div><div class="fumetto"><p id="cons"></p><div><button type="button" class="testo" id="salta">Salta</button><button type="button" class="pieno" id="avanti"></button></div></div></dialog>
+<script type="module" src="app.js"></script>
+</body>
+</html>
