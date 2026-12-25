@@ -187,6 +187,9 @@ async function* fotogrammi(file, avanza) {
   } finally { v.removeAttribute("src"); v.load(); URL.revokeObjectURL(u); }
 }
 
+// Un riquadro visto solo a metà lascia una riga senza voto e senza materia: se quel giorno c'è già un voto letto bene, è un resto.
+export const senzaResti = righe => righe.filter(a => a.voto || a.materia || !righe.some(b => b.voto && b.materia && b.data === a.data));
+
 // files: video e immagini. avanza({fase, parte, trovati}) aggiorna lo schermo. Restituisce le righe lette, senza doppioni.
 export async function leggiRegistro(files, avanza = () => {}, fermato = () => false) {
   motore().catch(() => {});
@@ -231,7 +234,7 @@ export async function leggiRegistro(files, avanza = () => {}, fermato = () => fa
   // La stessa riga vista in tratti diversi conta una volta; due righe uguali nello stesso tratto sono due voti.
   const righe = [...esito.values()].flatMap(m => [...m.values()].sort((a, b) => b.length - a.length)[0]);
   const uguale = (a, b) => a.materia === b.materia && a.data === b.data && a.tipo === b.tipo;
-  return righe.filter(a => a.voto || !righe.some(b => b.voto && uguale(a, b)));
+  return senzaResti(righe.filter(a => a.voto || !righe.some(b => b.voto && uguale(a, b))));
 }
 
 /* ---------- elenco delle materie ---------- */

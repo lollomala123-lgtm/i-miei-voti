@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { voto, media, generale, andamento, periodoDi, annoDi, versoObiettivo, abbina, idMateria, segnaDoppi, sotto } from "../logica.js";
+import { senzaResti } from "../lettura.js";
 import { GRUPPI, materieDi, nomeBreve, nomiVeri } from "../scuole.js";
 
 const materie = (id, anno) => Object.fromEntries(materieDi(id, anno).map(n => [idMateria(n), { nome: n }]));
@@ -76,4 +77,8 @@ test("un nome tagliato in alto nello screenshot si completa, uno intero no", () 
   assert.equal(n("Letteratura Italiana", true), "Lingua e letteratura italiana");
   assert.equal(n("Fisica", true), "Fisica"); assert.equal(n("Storia", true), "Storia");
   assert.equal(n("Religione Cattolica", true), "Religione cattolica");
+});
+test("un riquadro letto a metà non diventa un voto in più", () => {
+  const buono = { voto: "7", materia: "STORIA", data: "2026-10-01" }, resto = { voto: "", materia: "", data: "2026-10-01" }, solo = { ...resto, data: "2026-10-09" }, incerto = { ...buono, voto: "" };
+  assert.deepEqual(senzaResti([buono, resto, solo, incerto]), [buono, solo, incerto]);
 });

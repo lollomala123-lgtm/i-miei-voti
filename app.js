@@ -335,7 +335,7 @@ function passoControllo(righe){
   const a=annoDi(oggi());
   const r=righe.map(x=>{const id=abbina(x.materia,dati.materie);return{...x,id,nuova:!id&&x.materia?inFrase(x.materia):"",...(leggiVoto(x.voto)||{voto:null}),scritto:x.voto,peso:x.blu?0:1}});
   const doppi=segnaDoppi(r.map(x=>({...x,materia:x.id})),Object.values(dati.voti));
-  r.forEach((x,i)=>{x.doppio=doppi[i];x.altro=!!x.data&&(annoDi(x.data)!==a||x.data>oggi());x.si=!x.doppio&&!x.altro});
+  r.forEach((x,i)=>{x.doppio=doppi[i];x.altro=!!x.data&&(annoDi(x.data)!==a||x.data>oggi());x.si=!x.doppio&&!x.altro&&(x.voto!==null||!!x.materia)});
   const nuove=[...new Set(r.map(x=>x.nuova).filter(Boolean))];
   const completo=x=>x.voto!==null&&x.data&&(x.id||x.nuova);
   $("ctitolo").textContent="Ho letto "+quanti(r.length);
