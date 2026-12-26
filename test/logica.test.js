@@ -24,9 +24,9 @@ test("periodi e anno scolastico", () => {
   assert.equal(annoDi("2027-06-05"), annoDi("2026-09-15"));
 });
 test("obiettivo", () => {
-  assert.match(versoObiettivo([v("a", 6), v("a", 7)], 7)[0], /^Con 8 al prossimo voto arrivi a 7/);
-  assert.match(versoObiettivo([v("a", 8)], 7)[0], /^Ci sei già/);
-  assert.match(versoObiettivo([v("a", 4), v("a", 4)], 7)[0], /^Un passo alla volta: con 3 voti da 9 /);
+  assert.match(versoObiettivo([v("a", 6), v("a", 7)], 7)[0], /^Già con un 7 sali a 6,67/);
+  assert.match(versoObiettivo([v("a", 8)], 7)[0], /^Al prossimo voto basta 6 per restare a 7/);
+  assert.match(versoObiettivo([v("a", 4), v("a", 4)], 7)[0], /^Già con un 6 sali a 4,67/);
 });
 test("ogni indirizzo ha materie sensate in ogni classe, con nomi brevi che ci stanno", () => {
   const ids = new Set();

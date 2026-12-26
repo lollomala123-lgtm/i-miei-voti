@@ -23,16 +23,34 @@ export function generale(v) { const m = Object.values(perMateria(v)).map(media).
 export const andamento = (v, calcolo) => [...new Set(v.map(x => x.data))].sort().map(g => ({ data: g, m: calcolo(v.filter(x => x.data <= g)), voti: v.filter(x => x.data === g) })).filter(p => p.m !== null);
 export const sotto = m => m !== null && Math.round(m * 100) < 550; // solo da qui in giù si usa il corallo
 
+// Prima il passo piccolo (il voto intero appena sopra la media), poi la strada per l'obiettivo.
 export function versoObiettivo(v, t) {
   let S = 0, W = 0; for (const x of v) { S += x.voto * x.peso; W += x.peso; }
-  const m = S / W, x = t * (W + 1) - S, su = Math.ceil(x * 4 - 1e-9) / 4, manca = t * W - S, tetto = t < 9 ? 9 : 10;
-  const n = Math.max(2, Math.ceil(manca / (tetto - t) - 1e-9)), circa = Math.min(10, Math.ceil((t + manca / n) * 4 - 1e-9) / 4);
-  return [
-    m >= t ? "Ci sei già, goditela." + (x > 1 ? " Con almeno " + num(su, 0) + " al prossimo voto resti a " + num(t, 0) + "." : "")
-      : su <= 9 ? "Con " + num(su, 0) + " al prossimo voto arrivi a " + num(t, 0) + "."
-      : "Un passo alla volta: con " + n + " voti da " + num(circa, 0) + " arrivi a " + num(t, 0) + ".",
-    m < t && m < 7 && su > 7 ? "Intanto un 7 ti porta già a " + num((S + 7) / (W + 1)) + "." : "",
-  ];
+  const m = S / W, dopo = g => (S + g) / (W + 1), su = Math.ceil((t * (W + 1) - S) * 4 - 1e-9) / 4, T = num(t, 0);
+  if (Math.round(m * 100) >= t * 100) return [su <= 1 ? "Il prossimo voto prendilo con tranquillità." : "Al prossimo voto basta " + num(su, 0) + " per restare a " + T + ".", ""];
+  let g = Math.min(10, Math.max(6, Math.floor(m + 1e-9) + 1)); while (g < 10 && num(dopo(g)) === num(m)) g++;
+  if (dopo(g) >= t - 1e-9) return ["Con " + num(su, 0) + " al prossimo voto arrivi a " + T + ".", ""];
+  const fine = Math.min(10, t + 1), n = Math.max(2, Math.ceil((t * W - S) / (fine - t) - 1e-9));
+  return ["Già con un " + g + " sali a " + num(dopo(g)) + ".", su <= 9 ? "Con " + num(su, 0) + " arriveresti già a " + T + "." : "Con " + n + " voti da " + num(fine, 0) + " arrivi a " + T + ", uno alla volta."];
+}
+
+/* Parole: sempre vere e gentili. Si parla di quello che c'è già o del prossimo passo. Mai "devi", mai confronti, mai quello che manca. */
+const PAROLE = {
+  vuoto: ["Qui è ancora tutto da scrivere. Con calma.", "Nessun voto per ora: goditi la pausa."],
+  oltre: ["Sei oltre la media che volevi. Goditela.", "Hai già superato il tuo obiettivo: bel lavoro."],
+  arrivo: ["Ci sei: la media che volevi è già qui.", "Obiettivo raggiunto. Puoi respirare."],
+  vicino: ["Sei a un passo dalla media che vorresti.", "Ci sei quasi, stai andando bene."],
+  sale: ["La tua media sta salendo. Continua con i tuoi tempi.", "La media cresce, un voto dopo l'altro."],
+  passo: ["Un passo alla volta, con i tuoi tempi.", "Ogni voto è un'occasione nuova. Con calma."],
+};
+export function parola(m, t, sale, n) {
+  const d = m === null ? 0 : Math.round((m - t) * 100) / 100, k = PAROLE[m === null ? "vuoto" : d >= .5 ? "oltre" : d >= 0 ? "arrivo" : d >= -.5 ? "vicino" : sale ? "sale" : "passo"];
+  return k[n % k.length];
+}
+// coppie: [media, obiettivo] di ogni materia che ha una media
+export function parolaGenerale(coppie) {
+  const di = n => n === 1 ? "una materia" : n + " materie", ok = coppie.filter(([m, t]) => Math.round(m * 100) >= t * 100).length, vic = coppie.filter(([m, t]) => m < t && t - m <= .505).length;
+  return !coppie.length ? PAROLE.vuoto[0] : ok === coppie.length ? "Tutte le materie sono dove volevi." : ok ? "In " + di(ok) + " hai già la media che volevi." : vic ? "In " + di(vic) + " sei a un passo dalla media che vorresti." : PAROLE.passo[0];
 }
 
 /* ---------- materie ---------- */

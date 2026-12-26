@@ -1,6 +1,7 @@
 // I miei voti: tutto resta nel browser di chi la usa.
-import { num, iso, giornoDi, annoDi, periodoDi as periodoCon, voto as leggiVoto, media, perMateria, generale, andamento, sotto, versoObiettivo, idMateria, abbina, inFrase, segnaDoppi } from "./logica.js";
+import { num, iso, giornoDi, annoDi, periodoDi as periodoCon, voto as leggiVoto, media, perMateria, generale, andamento, sotto, versoObiettivo, parola, parolaGenerale, idMateria, abbina, inFrase, segnaDoppi } from "./logica.js";
 import { GRUPPI, indirizzo, materieDi, nomeBreve, nomiVeri } from "./scuole.js";
+import { MOMENTI, TEMPI, scelta, natale, colora, usa, cerca, simili } from "./cielo.js";
 
 const $=i=>document.getElementById(i);
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
@@ -12,9 +13,10 @@ const oggi=()=>iso(new Date());
 
 /* ---------- dati ---------- */
 // { conf:{divisione:"tri"|"quad",inizio:"01-07",obiettivo}, tappa:"carica"|"funzioni"|"fatto", visti:[consigli già letti],
-//   materie:{id:{nome,breve,tronco?}}, voti:{id:{materia,voto,testo,data,tipo,periodo,peso,nota}} }
+//   materie:{id:{nome,breve,tronco?}}, voti:{id:{materia,voto,testo,data,tipo,periodo,peso,nota}},
+//   obiettivi:{id:media che si vorrebbe}, fila:"az"|"giu"|"su", citta:{n,p:[lat,lon]}, cielo:{ora,meteo} scelti a mano }
 const CHIAVE="i-miei-voti";
-const VUOTI=()=>({conf:null,tappa:"",visti:[],materie:{},voti:{}});
+const VUOTI=()=>({conf:null,tappa:"",visti:[],materie:{},voti:{},obiettivi:{},fila:"az",citta:null,cielo:{ora:"",meteo:""}});
 let dati=VUOTI(),salvabile=true;
 try{dati={...dati,...JSON.parse(localStorage.getItem(CHIAVE)||"{}")}}catch{}
 function salva(){
@@ -26,7 +28,8 @@ function avviso(t){$("avviso").textContent=t}
 const DIVISIONI={tri:{nomi:["Trimestre","Pentamestre"],inizio:"01-07"},quad:{nomi:["1° quadrimestre","2° quadrimestre"],inizio:"02-01"}};
 const periodi=()=>DIVISIONI[dati.conf.divisione].nomi;
 const periodoDi=s=>periodoCon(s,dati.conf?.inizio||"01-07");
-let periodo=1,aperto=null,punti=[],scala=null;
+const obiettivo=id=>dati.obiettivi[id]||dati.conf.obiettivo||7;
+let qui="",periodo=1,aperto=null,punti=[],scala=null;
 const nome=id=>dati.materie[id]?.nome||id;
 const breve=id=>dati.materie[id]?.breve||nome(id);
 const aggiungiMateria=n=>{const id=idMateria(n);dati.materie[id]??={nome:n,breve:nomeBreve(n)};return id};
@@ -46,32 +49,34 @@ function riga(v,conMateria){
   const r=el("button","riga vo"),c=el("span");
   c.append(el("strong","",conMateria?nome(v.materia):v.nota||v.tipo||"Voto"));
   c.append(el("span","mut",[conMateria||v.nota?v.tipo:"",conMateria?v.nota:"",v.peso===0?"non fa media":v.peso!==1?"vale "+Math.round(v.peso*100)+"%":""].filter(Boolean).join(" · ")));
-  r.append(el("span","num"+(sotto(v.voto)?" male":""),scritto(v)),c,el("span","mut",giorno(v.data)));
+  r.append(el("span","num",scritto(v)),c,el("span","mut",giorno(v.data)));
   r.onclick=()=>apri(v);
   return r;
 }
 const NS="http://www.w3.org/2000/svg";
 const s=(t,a,x)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(x!=null)e.textContent=x;return e};
-function anello(m){
+function anello(m,t){
   const a=el("span","anello"+(sotto(m)?" male":"")),g=s("svg",{viewBox:"0 0 100 100","aria-hidden":"true"}),c={cx:50,cy:50,r:45};
   g.append(s("circle",c));
   if(m!==null)g.append(s("circle",{...c,pathLength:100,"stroke-dasharray":m*10+" 100",class:"giro"+(muovi?" parte":"")}));
+  if(t)g.append(s("line",{x1:88.5,x2:101.5,y1:50,y2:50,transform:"rotate("+t*36+" 50 50)",class:"meta"}));
   a.append(g,el("b","",m===null?"–":num(m)));
   return a;
 }
 function disegna(){
   let id="";try{id=decodeURIComponent(location.hash.slice(1))}catch{}
-  const tutti=elenco();
+  const tutti=elenco(),gen=id==="andamento";if(gen)id="";
   if(id&&!dati.materie[id]&&!tutti.some(v=>v.materia===id))id="";
+  qui=id;const casa=!id&&!gen;document.querySelector("main").classList.toggle("casa",casa);
   const v=nelPeriodo(id?tutti.filter(x=>x.materia===id):tutti),calc=id?media:generale,m=calc(v);
   punti=andamento(v,calc);
-  $("titolo").textContent=id?nome(id):"I miei voti";$("ingranaggio").hidden=!!id;
-  $("indietro").hidden=!id;
+  $("titolo").textContent=id?nome(id):gen?"Andamento":"I miei voti";$("ingranaggio").hidden=!casa;
+  $("indietro").hidden=casa;$("lfila").hidden=!casa;
   document.querySelectorAll("#periodi button").forEach(b=>b.setAttribute("aria-pressed",+b.dataset.p===periodo));
   $("periodi").style.setProperty("--i",[1,2,0].indexOf(periodo));
-  $("riassunto").hidden=!v.length;$("vuoto").hidden=!!v.length;
-  $("generale").hidden=!!id||m===null;$("media").hidden=!id;$("tandamento").hidden=!!id;
-  const cif=$(id?"media":"mgen");conteggio(m,cif);cif.className=sotto(m)?"male":"";
+  $("riassunto").hidden=casa||!v.length;$("vuoto").hidden=!!v.length;
+  $("generale").hidden=!!id||m===null;$("media").hidden=!id;$("tandamento").hidden=true;if(casa)$("generale").href="#andamento";else $("generale").removeAttribute("href");
+  const cif=$(id?"media":"mgen");rulli(m,cif);
   const d=punti.length>1?Math.round((punti.at(-1).m-punti.at(-2).m)*100)/100:0;
   $("variazione").textContent=d>0?"+"+num(d)+" con l'ultimo voto":"";
   const nMat=Object.values(perMateria(v)).filter(x=>media(x)!==null).length;
@@ -82,44 +87,62 @@ function disegna(){
   vs.textContent=nuova?"Ora mancano i voti: registra un video del registro mentre scorri e l'app li legge da sola. Oppure aggiungili a mano.":"Tocca Aggiungi voti quando ne arriva uno.";
   $("primo").hidden=!nuova;
   // materie
-  $("zmaterie").hidden=!!id;
-  if(!id){
+  $("zmaterie").hidden=!casa;
+  $("parola").textContent=id?parola(m,obiettivo(id),d>0,id.length+v.length):parolaGenerale(Object.entries(perMateria(v)).map(([k,x])=>[media(x),obiettivo(k)]).filter(x=>x[0]!==null));
+  if(casa){
     const pm=perMateria(v),ids=[...new Set([...Object.keys(dati.materie),...Object.keys(pm)])].sort((a,b)=>nome(a).localeCompare(nome(b),"it"));
-    // Prima le materie con una media; le altre restano sotto, piccole.
-    const con=ids.filter(k=>pm[k]),senza=ids.filter(k=>!pm[k]);
-    $("materie").replaceChildren(...con.map(k=>{
-      const mm=media(pm[k]),a=el("a","card mat");a.href="#"+encodeURIComponent(k);
-      a.setAttribute("aria-label",nome(k)+(mm===null?", nessun voto che fa media":", media "+num(mm)));
-      a.append(anello(mm),el("strong","",breve(k)));
+    // Le materie senza voti restano al loro posto, più leggere: cambiando periodo non si sposta niente.
+    const mm=Object.fromEntries(ids.map(k=>[k,pm[k]?media(pm[k]):null])),col=ids.length>12?4:3;
+    if(dati.fila!=="az")ids.sort((a,b)=>mm[a]===null||mm[b]===null?(mm[a]===null)-(mm[b]===null):dati.fila==="su"?mm[a]-mm[b]:mm[b]-mm[a]);
+    const M=$("materie"),prima=new Map([...M.children].map(a=>[a.dataset.k,[a.offsetLeft,a.offsetTop]]));
+    M.style.setProperty("--col",col);$("zmaterie").style.setProperty("--righe",Math.ceil(ids.length/col));
+    M.replaceChildren(...ids.map(k=>{
+      const a=el("a","card mat"+(mm[k]===null?" zitta":"")),q=el("span");a.href="#"+encodeURIComponent(k);a.dataset.k=k;
+      a.setAttribute("aria-label",nome(k)+(mm[k]===null?", nessun voto":", media "+num(mm[k])+", vorresti "+num(obiettivo(k),0)));
+      q.append(anello(mm[k],mm[k]===null?0:obiettivo(k)),el("strong","",breve(k)));a.append(q);
       return a;
     }));
-    $("senza").replaceChildren(...senza.map(k=>{const a=el("a","vetro",breve(k));a.href="#"+encodeURIComponent(k);a.setAttribute("aria-label",nome(k)+", nessun voto");return a}));
+    if(!muovi&&!fermo.matches)for(const a of M.children){const d=prima.get(a.dataset.k),x=d&&d[0]-a.offsetLeft,y=d&&d[1]-a.offsetTop;if(x||y)a.animate([{transform:"translate("+x+"px,"+y+"px)"},{transform:"none"}],{duration:650,easing:"cubic-bezier(.35,0,.15,1)"})}
   }
   $("zserve").hidden=!id||m===null;
   if(id&&m!==null){
-    if($("obiettivo").dataset.id!==id){$("obiettivo").dataset.id=id;$("obiettivo").value=dati.conf.obiettivo;mostraScelte()}
-    serve(v);$("obiettivo").onchange=()=>{dati.conf.obiettivo=+$("obiettivo").value;salva();serve(v)};
+    if($("obiettivo").dataset.id!==id){$("obiettivo").dataset.id=id;$("obiettivo").value=obiettivo(id);mostraScelte()}
+    serve(v);$("obiettivo").onchange=()=>{dati.obiettivi[id]=+$("obiettivo").value;salva();disegna()};
   }
-  $("zvoti").hidden=!v.length;$("tvoti").textContent=id?"Voti":"Ultimi voti";
-  $("voti").replaceChildren(...[...v].reverse().slice(0,id?undefined:6).map(x=>riga(x,!id)));
-  grafico(!!id);consigli();
+  $("zvoti").hidden=casa||!v.length;$("tvoti").textContent=id?"Voti":"Tutti i voti";
+  $("voti").replaceChildren(...[...v].reverse().map(x=>riga(x,!id)));
+  grafico(!!id);mini();adatta();consigli();
+}
+// Prova la misura comoda e stringe solo se serve. Se non basta (telefono in orizzontale) si può scorrere, così nulla resta nascosto.
+function adatta(){
+  if(document.querySelector("dialog[open]"))return; // con la tastiera aperta la pagina dietro non si muove
+  document.documentElement.style.setProperty("--alto",innerHeight+"px");
+  const R=document.documentElement,M=document.querySelector("main"),casa=M.classList.contains("casa")&&!$("app").hidden;R.classList.toggle("ferma",casa);if(!casa){delete R.dataset.s;return}
+  const ultimo=[...M.children].filter(e=>e.offsetParent).at(-1); // offset*: le animazioni in corso non contano
+  for(let k=0;k<3;k++){R.dataset.s=k;if(ultimo.offsetTop+ultimo.offsetHeight-M.offsetTop+parseFloat(getComputedStyle(M).paddingBottom)<=M.clientHeight+1)return}
+  R.classList.remove("ferma");R.dataset.s=0;
+}
+addEventListener("resize",adatta);$("opzioni").addEventListener("close",adatta);document.fonts?.ready.then(adatta);
+// La linea piccola sotto la media generale: a colpo d'occhio si vede dove sta andando.
+function mini(){
+  const g=$("mini"),n=punti.length;g.replaceChildren();if(n<2)return;
+  const a=+dt(punti[0].data),b=+dt(punti.at(-1).data),v=punti.map(p=>p.m),alto=Math.max(...v),basso=Math.min(...v),q=punti.map(p=>[4+(+dt(p.data)-a)/(b-a)*95,13-(p.m-(alto+basso)/2)/Math.max(1.5,alto-basso)*18]);
+  g.append(s("path",{d:curva(q)}),s("circle",{cx:q.at(-1)[0],cy:q.at(-1)[1],r:4.5}));
 }
 function serve(v){[$("risposta").textContent,$("passo").textContent]=versoObiettivo(v,+$("obiettivo").value)}
 
 /* ---------- animazioni ---------- */
 // Partono solo quando si cambia pagina o periodo, non a ogni aggiornamento dei dati.
-let muovi=false,cifra=null,giro=0;
+let muovi=false;
 const fermo=matchMedia("(prefers-reduced-motion: reduce)");
-function conteggio(m,e){
-  const da=cifra,mio=++giro;cifra=m;
-  if(m===null||da===null||fermo.matches||document.hidden||Math.abs(m-da)<.005){e.textContent=m===null?"–":num(m);return}
-  const t0=performance.now();
-  const passo=t=>{if(mio!==giro)return;const k=Math.min(1,Math.max(0,(t-t0)/700)),f=1-(1-k)**3;e.textContent=num(da+(m-da)*f);if(k<1)requestAnimationFrame(passo)};
-  requestAnimationFrame(passo);
+function rulli(m,e){
+  const t=m===null?"–":num(m),f=t.replace(/\d/g,"0");e.setAttribute("aria-label",m===null?"Nessuna media":"Media "+t);
+  if(e.dataset.f!==f){e.dataset.f=f;e.replaceChildren(...[...t].map(c=>{const q=el("span");if(/\d/.test(c)){const i=el("i");i.append(...Array.from({length:10},(_,k)=>el("b","",9-k)));q.append(i)}else q.textContent=c;return q}));e.offsetWidth}
+  [...t].forEach((c,k)=>{const i=e.children[k].firstElementChild;if(i)i.style.transform="translateY("+(+c-9)*1.16+"em)"});
 }
 function entra(x,y){
   if(fermo.matches)return;
-  const e=[$("titolo"),$("generale"),...$("materie").children,$("vuoto"),$("riassunto"),$("zserve"),...[...$("voti").children].slice(0,10)].filter(n=>n.offsetParent);
+  const e=[$("titolo"),$("parola"),$("generale"),...$("materie").children,$("vuoto"),$("riassunto"),$("zserve"),...[...$("voti").children].slice(0,10)].filter(n=>n.offsetParent);
   e.forEach((n,i)=>n.animate([{opacity:0,transform:"translate("+x+"px,"+y+"px)"},{opacity:1,transform:"none"}],{duration:480,delay:Math.min(i,12)*35,easing:"cubic-bezier(.2,.8,.2,1)",fill:"backwards"}));
 }
 function vai(x,y){muovi=true;disegna();muovi=false;entra(x,y)}
@@ -169,6 +192,12 @@ function cambia(p){
 }
 
 /* ---------- grafico ---------- */
+// Una curva morbida che passa per i valori veri e non li supera mai.
+function curva(p){
+  const n=p.length;if(n<2)return"M"+p[0];const d=[],t=[];for(let i=0;i<n-1;i++)d.push((p[i+1][1]-p[i][1])/(p[i+1][0]-p[i][0]||1));
+  for(let i=0;i<n;i++)t.push(i===0?d[0]:i===n-1?d[n-2]:d[i-1]*d[i]<=0?0:2*d[i-1]*d[i]/(d[i-1]+d[i]));
+  return p.reduce((c,q,i)=>{if(!i)return"M"+q;const o=p[i-1],h=(q[0]-o[0])/3;return c+"C"+[o[0]+h,o[1]+t[i-1]*h,q[0]-h,q[1]-t[i]*h,q[0],q[1]].map(v=>v.toFixed(1))},"");
+}
 function grafico(conVoti){
   const g=$("svg");g.replaceChildren();$("tip").hidden=true;scala=null;
   const L=g.clientWidth,H=210;if(!punti.length||!L)return;
@@ -177,16 +206,18 @@ function grafico(conVoti){
   const lo=Math.max(1,Math.min(5,Math.floor(Math.min(...val)-.01))),hi=conVoti?10:Math.min(10,Math.max(8,Math.ceil(Math.max(...val)+.3)));
   const a=+dt(punti[0].data),b=+dt(punti.at(-1).data),sx=26,dx=L-46;
   const x=p=>b>a?sx+8+(+dt(p.data)-a)/(b-a)*(dx-sx-8):(sx+dx)/2,y=n=>H-28-(n-lo)/(hi-lo)*(H-44);
+  const mt=conVoti&&qui?obiettivo(qui):0;
   for(let n=lo;n<=hi;n++){
-    if(hi-lo>5&&n%2&&n!==lo)continue;
+    if(hi-lo>5&&n%2&&n!==lo&&n!==mt)continue;
     g.append(s("line",{x1:sx,x2:dx+8,y1:y(n),y2:y(n),stroke:"var(--line)","stroke-width":1}),s("text",{x:0,y:y(n)+4},n));
   }
+  if(mt)g.append(s("line",{x1:sx,x2:dx+8,y1:y(mt),y2:y(mt),stroke:"var(--ink)","stroke-width":2,"stroke-linecap":"round",opacity:.45}));
   if(b>a){
     const mm=(a+b)/2;
     [[a,"start",sx],[mm,"middle",(sx+8+dx)/2],[b,"end",dx+8]].forEach(([t,anchor,px])=>g.append(s("text",{x:px,y:H-6,"text-anchor":anchor},giorno(iso(new Date(t))))));
   }else g.append(s("text",{x:x(punti[0]),y:H-6,"text-anchor":"middle"},giorno(punti[0].data)));
   const guida=s("line",{y1:12,y2:H-28,stroke:"var(--mut)",visibility:"hidden"});g.append(guida);
-  g.append(s("polyline",{points:punti.map(p=>x(p)+","+y(p.m)).join(" "),fill:"none",stroke:"var(--serie)","stroke-width":3,"stroke-linejoin":"round","stroke-linecap":"round",...(muovi&&punti.length>1?{pathLength:1,class:"traccia"}:{})}));
+  g.append(s("path",{d:curva(punti.map(p=>[x(p),y(p.m)])),fill:"none",stroke:"var(--serie)","stroke-width":3,"stroke-linejoin":"round","stroke-linecap":"round",...(muovi&&punti.length>1?{pathLength:1,class:"traccia"}:{})}));
   const sboccia=p=>muovi?{class:"sboccia",style:"animation-delay:"+Math.round(b>a?(x(p)-sx)/(dx-sx)*900:0)+"ms"}:{};
   if(conVoti)punti.forEach(p=>p.voti.forEach(v=>g.append(s("circle",{cx:x(p),cy:y(v.voto),r:5,fill:v.peso?"var(--punto)":"var(--anello)",stroke:v.peso?"var(--anello)":"var(--punto)","stroke-width":2,...sboccia(p)}))));
   const u=punti.at(-1);
@@ -198,7 +229,7 @@ function grafico(conVoti){
 function mostra(i){
   if(!scala)return;
   i=scala.i=Math.max(0,Math.min(punti.length-1,i));
-  const p=punti[i],x=scala.x(p),t=$("tip"),id=!$("indietro").hidden;
+  const p=punti[i],x=scala.x(p),t=$("tip"),id=qui;
   scala.guida.setAttribute("x1",x);scala.guida.setAttribute("x2",x);scala.guida.setAttribute("visibility","visible");
   t.replaceChildren(el("b","","Media "+num(p.m)),el("div","",giorno(p.data,{day:"numeric",month:"long"})),...p.voti.map(v=>el("div","",(id?v.tipo||"Voto":nome(v.materia))+": "+scritto(v))));
   t.hidden=false;
@@ -213,7 +244,7 @@ $("svg").onpointerleave=e=>{if(e.pointerType==="mouse")nascondi()};
 $("svg").onblur=nascondi;
 $("svg").onkeydown=e=>{if(!scala)return;const d={ArrowLeft:-1,ArrowRight:1}[e.key];if(d){e.preventDefault();mostra($("tip").hidden?punti.length-1:scala.i+d)}else if(e.key==="Escape")nascondi()};
 let larga=0;
-const ro=new ResizeObserver(()=>{const w=$("svg").clientWidth;if(w&&w!==larga){larga=w;grafico(!$("indietro").hidden)}});ro.observe($("svg"));
+const ro=new ResizeObserver(()=>{const w=$("svg").clientWidth;if(w&&w!==larga){larga=w;grafico(!!qui)}});ro.observe($("svg"));
 
 /* ---------- menu di scelta ---------- */
 // Il <select> resta nascosto e tiene il valore; si vedono un pulsante e un elenco nello stile dell'app.
@@ -278,7 +309,9 @@ $("modulo").onsubmit=e=>{
   const v={materia:$("f-materia").value,...r,data,periodo:perToccato?+$("f-periodo").value:periodoDi(data),tipo:$("f-tipo").value,peso:+$("f-peso").value};
   const nota=$("f-nota").value.trim();if(nota)v.nota=nota;
   if(periodo&&v.periodo!==periodo)periodo=v.periodo;
-  segna(aperto||nuovoId(),v);
+  const del=()=>media(nelPeriodo(elenco()).filter(x=>x.materia===v.materia)),prima=del(),nuovo=!aperto;
+  segna(aperto||nuovoId(),v);const dopo=del();
+  avvisa(nuovo&&prima!==null&&dopo>prima+.004?"Salvato. "+breve(v.materia)+" sale a "+num(dopo)+".":"Salvato. Un voto alla volta.");
   $("finestra").close();
 };
 $("chiudi").onclick=()=>$("finestra").close();
@@ -286,8 +319,9 @@ let eliminato=null,tempo=0;
 $("elimina").onclick=()=>{
   const id=aperto,v=dati.voti[id];
   eliminato=[id,v];segna(id,null);$("finestra").close();
-  $("annulla").hidden=false;clearTimeout(tempo);tempo=setTimeout(()=>$("annulla").hidden=true,8000);
+  avvisa("Voto tolto.",true);
 };
+function avvisa(t,torna){$("atesto").textContent=t;$("ripristina").hidden=!torna;$("annulla").hidden=false;clearTimeout(tempo);tempo=setTimeout(()=>$("annulla").hidden=true,torna?8000:3000)}
 $("ripristina").onclick=()=>{$("annulla").hidden=true;if(eliminato)segna(...eliminato);eliminato=null};
 
 /* ---------- lettura dal registro ---------- */
@@ -350,7 +384,7 @@ function passoControllo(righe){
     salva();$("carica").close();
     const ultimo=periodoDi(f.map(x=>x.data).sort().at(-1));
     if(dati.tappa!=="fatto"){funzioni(ultimo);return}
-    location.hash="";periodo=ultimo;cifra=null;vai(0,18);scrollTo(0,0);
+    location.hash="";periodo=ultimo;vai(0,18);scrollTo(0,0);
   });
   const conta=()=>{
     const s=r.filter(x=>x.si),m=s.filter(x=>!completo(x)).length;
@@ -391,7 +425,7 @@ function passoControllo(righe){
 // Guida con le immagini → screenshot delle materie → video dei voti → funzioni in immagini → app con i consigli.
 let bozza=null,letturaMaterie=0;
 function sezione(...n){
-  letturaMaterie++;$("app").hidden=$("nuovo").hidden=true;$("avvio").hidden=false;$("avvio").className="";
+  letturaMaterie++;$("app").hidden=true;adatta();$("avvio").hidden=false;$("avvio").className="";
   const d=el("div");d.append(...n);$("avvio").replaceChildren(d);
   if(!fermo.matches)d.animate([{opacity:0,transform:"translateX(36px)"},{opacity:1,transform:"none"}],{duration:420,easing:"cubic-bezier(.2,.8,.2,1)"});
   scrollTo(0,0);
@@ -514,18 +548,18 @@ function passoClasse(id,indietro){
   sezione(bottone("testo","‹ Cambia scuola",()=>passoScuola(indietro)),el("h1","","Che classe fai?"),el("p","",indirizzo(id).nome),classi);
 }
 function mostraApp(quale){
-  $("avvio").hidden=true;$("avvio").replaceChildren();$("app").hidden=$("nuovo").hidden=false;
+  $("avvio").hidden=true;$("avvio").replaceChildren();$("app").hidden=false;
   const p=periodi(),corti=dati.conf.divisione==="quad"?["1° quadr.","2° quadr."]:p;
   [0,1].forEach(i=>{const b=document.querySelector(`#periodi [data-p="${i+1}"]`);b.textContent=corti[i];b.setAttribute("aria-label",p[i]);$("f-periodo").options[i].textContent=corti[i]});
-  attuale=periodoDi(oggi());periodo=quale||attuale;cifra=null;if(location.hash)history.replaceState(null,"",location.pathname+location.search);
-  mostraScelte();vai(0,18);scrollTo(0,0);
+  attuale=periodoDi(oggi());periodo=quale||attuale;if(location.hash)history.replaceState(null,"",location.pathname+location.search);
+  $("fila").value=dati.fila;mostraScelte();vai(0,18);scrollTo(0,0);
 }
 
 /* ---------- consigli ---------- */
 // Ognuno compare una volta sola, la prima volta che la cosa di cui parla è sullo schermo.
 const CONSIGLI=[
-  ["materie","#materie .mat","Ogni anello è la media di una materia. Toccalo per aprirla."],
-  ["generale","#generale","Qui c'è la media di tutte le materie insieme."],
+  ["materie","#materie .mat","Ogni anello è la media di una materia, la stanghetta è la media che vorresti. Toccalo per aprirla."],
+  ["generale","#generale","Qui c'è la media di tutte le materie insieme. Toccala per vedere come sta andando."],
   ["periodi","#periodi","Cambi periodo da qui, oppure scorrendo di lato con il dito."],
   ["grafico","#riassunto","Il grafico mostra come cambia la media. Toccalo per vedere i voti di quel giorno."],
   ["nuovo","#nuovo","Quando arriva un voto lo aggiungi da qui: con un video, uno screenshot o a mano."],
@@ -538,7 +572,7 @@ function consigli(){
   clearTimeout(attesaC);
   attesaC=setTimeout(()=>{
     if(dati.tappa!=="fatto"||$("app").hidden||document.hidden||document.querySelector("dialog[open],.menu:popover-open"))return;
-    const dentro=!$("indietro").hidden;
+    const dentro=!!qui;
     fila=CONSIGLI.filter(([k,q,,solo])=>!dati.visti.includes(k)&&(!solo||dentro)&&document.querySelector(q)?.getClientRects().length);
     if(fila.length){$("consiglio").showModal();consiglio()}
   },1200);
@@ -554,7 +588,7 @@ function consiglio(){
 $("avanti").onclick=()=>{fila.shift();fila.length?consiglio():$("consiglio").close()};
 $("salta").onclick=()=>$("consiglio").close();
 $("consiglio").addEventListener("close",()=>{for(const[k]of fila)if(!dati.visti.includes(k))dati.visti.push(k);fila=[];salva();scrollTo({top:0,behavior:fermo.matches?"auto":"smooth"})});
-for(const d of["finestra","carica","opzioni"])$(d).addEventListener("close",consigli);
+for(const d of["finestra","carica","opzioni"])$(d).addEventListener("close",()=>{setTimeout(adatta,300);consigli()});
 
 /* ---------- impostazioni ---------- */
 $("ingranaggio").onclick=()=>{opzioni();$("opzioni").showModal()};
@@ -566,15 +600,47 @@ function opzioni(){
   });
   const voci=el("div","link");voci.append(bottone("testo","Cambia materie e periodi",chiudi(()=>passoMaterie())),bottone("testo","Rivedi la guida",chiudi(comeSiFa)),via);
   ch.append(bottone("pieno","Fatto",()=>$("opzioni").close()));
-  $("ocorpo").replaceChildren(el("p","mut",(n===1?"1 materia. ":n+" materie. ")+periodi().join(" e ")+", dal "+giorno(annoDi(oggi())+1+"-"+dati.conf.inizio,{day:"numeric",month:"long"})+". I voti sono salvati solo su questo telefono, in questa app."),voci,ch);
+  $("ocorpo").replaceChildren(el("p","mut",(n===1?"1 materia. ":n+" materie. ")+periodi().join(" e ")+", dal "+giorno(annoDi(oggi())+1+"-"+dati.conf.inizio,{day:"numeric",month:"long"})+". I voti sono salvati solo su questo telefono, in questa app."),voci,zonaCielo(),ch);
+}
+
+function zonaCielo(){
+  const z=el("div","zcielo"),f=el("form"),i=el("input"),st=el("p","mut"),li=el("div","citta"),l=el("label","","La tua città"),h=el("h3");
+  i.id="citta";l.htmlFor="citta";h.append(l);i.autocomplete="off";i.maxLength=60;i.placeholder="Per esempio Bologna";i.enterKeyHint="done";st.setAttribute("role","status");li.hidden=true;
+  const via=bottone("","Togli",()=>metti(null));via.id="togli";
+  const fe=bottone("vetro","Addobbi di Natale",()=>scegli(scelta.ora,scelta.meteo,scelta.festa===false)),d3=el("div");
+  const segni=()=>{
+    const {ora,meteo}=scelta,auto=!ora&&!meteo;
+    z.querySelectorAll(".prove button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.g?scelta[b.dataset.g]===b.dataset.x:auto));fe.setAttribute("aria-pressed",scelta.festa!==false);
+    st.textContent=!auto?"Colori scelti da te: restano così finché non tocchi Automatico.":dati.citta?"I colori seguono l'ora e il meteo di "+dati.citta.n+" (dati Open-Meteo).":"I colori seguono l'ora del giorno.";
+  };
+  const torna=()=>{i.value=dati.citta?.n||"";via.hidden=!dati.citta;li.hidden=true};
+  // La città si salva appena la si tocca. I colori scelti a mano restano.
+  const metti=c=>{dati.citta=c;salva();usa(c);torna();i.blur();segni()};
+  const trova=async t=>{li.replaceChildren(el("p","mut","La cerco…"));const c=await cerca(t);if(c)return metti(c);li.hidden=false;li.replaceChildren(el("p","mut","Questa non la trovo. Va bene anche il capoluogo più vicino."))};
+  // Con la tastiera aperta il campo sale in cima, così le città si vedono sotto.
+  const su=()=>{if(document.activeElement===i)$("opzioni").scrollTop=h.offsetTop-16};
+  i.onfocus=()=>{i.select();su()};new ResizeObserver(su).observe($("opzioni"));
+  i.oninput=()=>{
+    const t=i.value.trim(),v=simili(t);via.hidden=true;li.hidden=!t;
+    li.replaceChildren(...v.map(c=>bottone("",c.n,()=>metti(c))),...(v.length?[]:[bottone("","Cerca "+t,()=>trova(t))]));su();
+  };
+  f.onsubmit=e=>{e.preventDefault();const t=i.value.trim();if(!t)metti(null);else if(t===dati.citta?.n)torna();else trova(t)};
+  f.append(i,via);
+  const scegli=(o,m,f=scelta.festa)=>{scelta.ora=o;scelta.meteo=m;scelta.festa=f;dati.cielo={...scelta};salva();colora();segni()};
+  const prove=(g,voci)=>voci.map(([x,t])=>{const b=bottone("vetro",t,()=>scegli(g==="ora"?x:scelta.ora,g==="meteo"?x:scelta.meteo));b.dataset.g=g;b.dataset.x=x;return b});
+  const d1=el("div","prove"),d2=el("div","prove");d1.append(bottone("vetro","Automatico",()=>scegli("","")),...prove("ora",MOMENTI));d2.append(...prove("meteo",TEMPI));
+  if(natale()){const q=el("div","prove");q.append(fe);d3.append(el("h3","","Natale"),el("p","mut","Lucine e neve restano fino al 31 dicembre. Tocca per toglierle o rimetterle."),q)}
+  z.append(h,el("p","mut","Serve solo per i colori dello sfondo, che seguono il cielo fuori da te. Per nient'altro."),f,li,el("h3","","Colori dello sfondo"),st,d1,d2,d3);torna();segni();
+  return z;
 }
 
 /* ---------- avvio ---------- */
+Object.assign(scelta,dati.cielo);usa(dati.citta);$("fila").onchange=()=>{dati.fila=$("fila").value;salva();disegna()};
 $("obiettivo").append(...[6,6.5,7,7.5,8,8.5,9].map(n=>{const o=el("option","",num(n,0));o.value=n;return o}));
 document.querySelectorAll("select").forEach(menu);
 document.querySelectorAll("#periodi button").forEach(b=>b.onclick=()=>cambia(+b.dataset.p));
 $("nuovo").onclick=()=>apri();
-addEventListener("hashchange",()=>{if(!dati.conf||$("app").hidden)return;cifra=null;vai(location.hash.length>1?44:-44,0);scrollTo(0,0)});
+addEventListener("hashchange",()=>{if(!dati.conf||$("app").hidden)return;vai(location.hash.length>1?44:-44,0);scrollTo(0,0)});
 let attuale=1;
 document.addEventListener("visibilitychange",()=>{
   if(document.hidden||!dati.conf||$("app").hidden)return;
