@@ -58,7 +58,7 @@ svg text{fill:var(--mut);font-size:13px}svg .forte{fill:var(--ink);font-weight:7
 #lfila{font-size:0}#lfila .scelta,#lfila select{width:auto;min-height:44px;margin:0;padding:0 12px;border-color:transparent;border-radius:999px;background:none;color:var(--mut);font-size:14.5px;font-weight:700}
 /* Materie: la media al centro di un anello che si riempie fino a 10. La stanghetta segna la media che si vorrebbe. */
 #materie{display:grid;grid-template-columns:repeat(var(--col,3),minmax(0,1fr));gap:10px}
-.card,#periodi,dialog{transition:background-color .6s}
+.card,#periodi,dialog,#opzioni .chiudi{transition:background-color .6s}
 .mat{container-type:size;min-height:126px;border-radius:24px;padding:0;text-decoration:none;color:inherit;transition:transform .35s cubic-bezier(.3,1.2,.5,1),background-color .6s}
 .mat:active{transform:scale(.96)}
 .mat>span{--d:min(96px,100cqw - 18px,100cqh - 42px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:min(8px,4cqh);height:100cqh;padding:0 4px}
